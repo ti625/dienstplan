@@ -117,3 +117,5 @@ details.emp > summary::after { display: none; }
 details.emp .nm { font-weight: 600; flex: 1; }
 details.emp .over { color: var(--red); }
 details.emp .bar { flex-basis: 100%; margin: 2px 0 0; }
+/* iOS meldet Antippen nur bei "klickbaren" Elementen */
+[data-cell], [data-day], [data-emp] { cursor: pointer; }

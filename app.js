@@ -32,9 +32,9 @@ let ym = (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s) return { ...structuredClone(DEF), ...s, settings: { ...DEF.settings, ...s.settings } };
+    if (s) return { ...JSON.parse(JSON.stringify(DEF)), ...s, settings: { ...DEF.settings, ...s.settings } };
   } catch (e) { console.error(e); }
-  return structuredClone(DEF);
+  return JSON.parse(JSON.stringify(DEF));
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern fehlgeschlagen – Speicher voll?'); }
@@ -164,7 +164,7 @@ function setView() {
     <label class="sw">Max. Arbeitstage (Mo–Sa) ${num('maxDays', 1)}</label>
     <p class="hint">Die Werte (Pause, Ruhezeit, Minijob-Grenze) bitte selbst prüfen, z. B. Arbeitszeitgesetz und Minijob-Zentrale.</p></details>
   <div class="card"><h2>Design</h2>
-    <div class="seg">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, v]) => `<button data-theme="${k}" class="${s.theme === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+    <div class="seg">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, v]) => `<button data-settheme="${k}" class="${s.theme === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     <div class="swatches">${ACCENTS.map(a => `<button data-accent="${a}" class="${s.accent === a ? 'on' : ''}" style="background:${a}" aria-label="Farbe ${a}"></button>`).join('')}<input type="color" data-bind="settings.accent" value="${s.accent}" aria-label="Eigene Farbe"></div></div>
   <p class="hint" style="text-align:center">Alle Daten bleiben nur auf diesem Gerät.</p>`;
 }
@@ -291,7 +291,7 @@ document.addEventListener('click', ev => {
   }
   if ((b = q('[data-day]'))) { const d = +b.dataset.day; if (mode === 'feiertag') return toggleHoliday(d); return openSheet(() => daySheet(d)); }
   if ((b = q('[data-emp]'))) { const i = +b.dataset.emp; return openSheet(() => empSheet(i)); }
-  if ((b = q('[data-theme]'))) { S.settings.theme = b.dataset.theme; save(); return render(); }
+  if ((b = q('[data-settheme]'))) { S.settings.theme = b.dataset.settheme; save(); return render(); }
   if ((b = q('[data-accent]'))) { S.settings.accent = b.dataset.accent; save(); return render(); }
   if ((b = q('[data-delshift]'))) { S.settings.shifts.splice(+b.dataset.delshift, 1); save(); return render(); }
   if ((b = q('[data-delbreak]'))) { S.settings.breaks.splice(+b.dataset.delbreak, 1); save(); return render(); }
@@ -304,7 +304,7 @@ document.addEventListener('click', ev => {
   }
 });
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
-sheet.addEventListener('close', () => { sheetFn = null; });
+sheet.addEventListener('close', () => { sheetFn = null; render(); });
 
 async function act(a) {
   if (a === 'close') return closeSheet();
@@ -338,7 +338,7 @@ document.addEventListener('change', ev => {
   if (t.dataset.cap !== undefined) {
     const v = t.value.replace(',', '.').trim();
     if (v === '') delete md().cap[t.dataset.cap]; else if (!isNaN(+v)) md().cap[t.dataset.cap] = +v; else return toast('Bitte eine Zahl eingeben');
-    save(); return render();
+    return save(); // kein Neuaufbau: Fokus bleibt im nächsten Feld
   }
   if (t.dataset.level !== undefined) {
     const e = S.emps[+t.dataset.level], l = S.levels.find(x => x.id === t.value);
@@ -350,7 +350,9 @@ document.addEventListener('change', ev => {
   let v = t.type === 'checkbox' ? t.checked : t.value;
   if (t.type === 'number') { v = v === '' ? '' : +v; if (v !== '' && (isNaN(v) || v < 0)) return toast('Ungültige Zahl'); }
   if (t.dataset.num !== undefined) v = v === '' ? '' : +v;
-  setPath(t.dataset.bind, v); save(); render();
+  setPath(t.dataset.bind, v); save();
+  // Tippfelder nicht neu aufbauen, sonst geht der Fokus beim Wechsel ins nächste Feld verloren
+  if (t.type === 'checkbox' || t.tagName === 'SELECT') render(); else theme();
 });
 
 render();
